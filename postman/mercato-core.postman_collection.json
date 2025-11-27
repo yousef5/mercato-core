@@ -1,0 +1,929 @@
+{
+  "info": {
+    "name": "Mercato Core API",
+    "description": "# Mercato Core API\n\nHTTP Web Server for Users and Products Management.\n\n## Authentication\nThis API uses secure HTTP-only cookies for authentication:\n- **Access Token**: Short-lived (15 min), used for API requests\n- **Refresh Token**: Long-lived (7 days), used to get new access tokens\n\n## Roles\n- **user**: Can browse products, manage payment methods, create orders\n- **admin**: Can manage products and view sales reports\n\n## Test Credentials\n- Admin: admin@mercato.com / admin123\n- User: user@mercato.com / user123",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api",
+      "description": "Base URL for API endpoints"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "description": "Store product ID for testing"
+    },
+    {
+      "key": "paymentMethodId",
+      "value": "",
+      "description": "Store payment method ID for testing"
+    }
+  ],
+  "item": [
+    {
+      "name": "🏥 Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["health"]
+        },
+        "description": "## Health Check Endpoint\n\nVerify the server is running and healthy.\n\n### Response\n```json\n{\n  \"status\": \"ok\",\n  \"timestamp\": \"2024-01-01T00:00:00.000Z\"\n}\n```"
+      }
+    },
+    {
+      "name": "🔐 Auth",
+      "description": "Authentication endpoints for user registration, login, token refresh, and logout.",
+      "item": [
+        {
+          "name": "Sign Up - New User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Test response structure",
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', function() {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response has user data', function() {",
+                  "    pm.expect(jsonData.status).to.equal('success');",
+                  "    pm.expect(jsonData.data.user).to.have.property('id');",
+                  "    pm.expect(jsonData.data.user).to.have.property('email');",
+                  "    pm.expect(jsonData.data.user).to.have.property('name');",
+                  "    pm.expect(jsonData.data.user.role).to.equal('user');",
+                  "});",
+                  "",
+                  "pm.test('Response has expiresIn', function() {",
+                  "    pm.expect(jsonData.data.expiresIn).to.equal(900); // 15 minutes",
+                  "});",
+                  "",
+                  "// Cookies are set automatically by the server"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // User email - must be unique\n    \"email\": \"john.doe@example.com\",\n    \n    // Password - minimum 8 characters\n    \"password\": \"SecurePass123!\",\n    \n    // Full name - minimum 2 characters\n    \"name\": \"John Doe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "signup"]
+            },
+            "description": "## Register a New User\n\nCreates a new user account and returns authentication cookies.\n\n### Request Body\n| Field | Type | Required | Description |\n|-------|------|----------|-------------|\n| email | string | Yes | Valid email address (unique) |\n| password | string | Yes | Min 8 characters |\n| name | string | Yes | Min 2 characters |\n\n### Response\n- Sets `accessToken` cookie (15 min)\n- Sets `refreshToken` cookie (7 days)\n- Returns user data and token expiry time\n\n### Errors\n- `400` - Validation error\n- `409` - Email already registered"
+          }
+        },
+        {
+          "name": "Login - User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Login successful', function() {",
+                  "    pm.expect(jsonData.status).to.equal('success');",
+                  "    pm.expect(jsonData.data.user.role).to.equal('user');",
+                  "});",
+                  "",
+                  "pm.test('Cookies are set', function() {",
+                  "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // Test user credentials (from seed)\n    \"email\": \"user@mercato.com\",\n    \"password\": \"user123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "## Login as Regular User\n\nAuthenticates user and sets secure HTTP-only cookies.\n\n### Test Credentials\n```\nEmail: user@mercato.com\nPassword: user123\n```\n\n### Response Cookies\n| Cookie | HttpOnly | Secure | MaxAge |\n|--------|----------|--------|--------|\n| accessToken | Yes | Yes (prod) | 15 min |\n| refreshToken | Yes | Yes (prod) | 7 days |\n\n### User Permissions\n- Browse products\n- Manage payment methods\n- Create orders\n- View order history"
+          }
+        },
+        {
+          "name": "Login - Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Admin login successful', function() {",
+                  "    pm.expect(jsonData.status).to.equal('success');",
+                  "    pm.expect(jsonData.data.user.role).to.equal('admin');",
+                  "});",
+                  "",
+                  "pm.test('Cookies are set', function() {",
+                  "    pm.expect(pm.cookies.has('accessToken')).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // Admin credentials (from seed)\n    \"email\": \"admin@mercato.com\",\n    \"password\": \"admin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "## Login as Admin\n\nAuthenticates admin user for product management and sales reports.\n\n### Test Credentials\n```\nEmail: admin@mercato.com\nPassword: admin123\n```\n\n### Admin Permissions\n- All user permissions\n- Create/Update/Delete products\n- View sales reports"
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns user info', function() {",
+                  "    pm.expect(jsonData.data.user).to.have.property('userId');",
+                  "    pm.expect(jsonData.data.user).to.have.property('email');",
+                  "    pm.expect(jsonData.data.user).to.have.property('role');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "## Get Current User Info\n\nReturns the authenticated user's information from the JWT token.\n\n### Prerequisites\n- Must be logged in (cookies set)\n\n### Response\n```json\n{\n  \"status\": \"success\",\n  \"data\": {\n    \"user\": {\n      \"userId\": \"uuid\",\n      \"email\": \"user@example.com\",\n      \"role\": \"user\"\n    }\n  }\n}\n```"
+          }
+        },
+        {
+          "name": "Refresh Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('New access token issued', function() {",
+                  "    pm.expect(jsonData.status).to.equal('success');",
+                  "    pm.expect(jsonData.data.expiresIn).to.equal(900);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "// No body needed - uses refreshToken from cookie\n// Optionally, you can pass refreshToken in body:\n// { \"refreshToken\": \"your-refresh-token-here\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"]
+            },
+            "description": "## Refresh Access Token\n\nGet a new access token using the refresh token.\n\n### When to Use\n- Access token expired (after 15 minutes)\n- Got 401 Unauthorized error\n\n### How It Works\n1. Reads `refreshToken` from cookie\n2. Validates token in database\n3. Issues new `accessToken` cookie\n\n### Response\n```json\n{\n  \"status\": \"success\",\n  \"data\": {\n    \"expiresIn\": 900\n  }\n}\n```"
+          }
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Logout successful', function() {",
+                  "    pm.expect(jsonData.message).to.equal('Logged out successfully');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "// No body needed - uses refreshToken from cookie",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "## Logout\n\nRevokes the refresh token and clears authentication cookies.\n\n### What Happens\n1. Refresh token marked as revoked in database\n2. `accessToken` cookie cleared\n3. `refreshToken` cookie cleared\n\n### Note\nThe access token will remain valid until it expires (15 min), but without the refresh token, the user can't get new access tokens."
+          }
+        },
+        {
+          "name": "Logout All Devices",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Logout all successful', function() {",
+                  "    pm.expect(jsonData.message).to.equal('Logged out from all devices');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout-all",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout-all"]
+            },
+            "description": "## Logout from All Devices\n\nRevokes ALL refresh tokens for the current user.\n\n### Prerequisites\n- Must be logged in\n\n### Use Cases\n- Security breach suspected\n- Password changed\n- Want to force re-login on all devices"
+          }
+        }
+      ]
+    },
+    {
+      "name": "📦 Products",
+      "description": "Public endpoints for browsing products.",
+      "item": [
+        {
+          "name": "List All Products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns products array', function() {",
+                  "    pm.expect(jsonData.data.products).to.be.an('array');",
+                  "});",
+                  "",
+                  "// Save first product ID for later use",
+                  "if (jsonData.data.products.length > 0) {",
+                  "    pm.collectionVariables.set('productId', jsonData.data.products[0].id);",
+                  "    console.log('Saved productId:', jsonData.data.products[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"]
+            },
+            "description": "## List All Products\n\n**Public endpoint** - No authentication required.\n\nReturns all available products sorted by creation date (newest first).\n\n### Response\n```json\n{\n  \"status\": \"success\",\n  \"data\": {\n    \"products\": [\n      {\n        \"id\": \"uuid\",\n        \"name\": \"Product Name\",\n        \"description\": \"Product description\",\n        \"price\": \"99.99\",\n        \"stock\": 100,\n        \"createdAt\": \"2024-01-01T00:00:00.000Z\"\n      }\n    ]\n  }\n}\n```"
+          }
+        }
+      ]
+    },
+    {
+      "name": "💳 Payment Methods",
+      "description": "Manage user payment methods (Stripe integration).\n\n**Requires authentication** - Login first.",
+      "item": [
+        {
+          "name": "Add Payment Method",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', function() {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Payment method created', function() {",
+                  "    pm.expect(jsonData.data.paymentMethod).to.have.property('id');",
+                  "    pm.expect(jsonData.data.paymentMethod).to.have.property('last4');",
+                  "    pm.expect(jsonData.data.paymentMethod).to.have.property('brand');",
+                  "});",
+                  "",
+                  "// Save payment method ID",
+                  "if (jsonData.data.paymentMethod) {",
+                  "    pm.collectionVariables.set('paymentMethodId', jsonData.data.paymentMethod.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // Stripe PaymentMethod ID\n    // In production, this comes from Stripe.js on frontend\n    // For testing, use Stripe test tokens:\n    //   - pm_card_visa (Visa)\n    //   - pm_card_mastercard (Mastercard)\n    //   - pm_card_amex (American Express)\n    \"paymentMethodId\": \"pm_card_visa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me/payment-methods",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "me", "payment-methods"]
+            },
+            "description": "## Add Payment Method\n\nAttaches a Stripe payment method to the user's account.\n\n### Prerequisites\n- Must be logged in\n- Valid Stripe PaymentMethod ID\n\n### Stripe Test Tokens\n| Token | Card |\n|-------|------|\n| pm_card_visa | Visa 4242 |\n| pm_card_mastercard | Mastercard 5555 |\n| pm_card_amex | Amex 3782 |\n\n### Response\n```json\n{\n  \"status\": \"success\",\n  \"data\": {\n    \"paymentMethod\": {\n      \"id\": \"uuid\",\n      \"last4\": \"4242\",\n      \"brand\": \"visa\",\n      \"expMonth\": 12,\n      \"expYear\": 2025,\n      \"isDefault\": true\n    }\n  }\n}\n```"
+          }
+        },
+        {
+          "name": "List Payment Methods",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns payment methods array', function() {",
+                  "    pm.expect(jsonData.data.paymentMethods).to.be.an('array');",
+                  "});",
+                  "",
+                  "// Save first payment method ID",
+                  "if (jsonData.data.paymentMethods.length > 0) {",
+                  "    pm.collectionVariables.set('paymentMethodId', jsonData.data.paymentMethods[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/payment-methods",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "me", "payment-methods"]
+            },
+            "description": "## List Payment Methods\n\nReturns all payment methods for the authenticated user.\n\n### Prerequisites\n- Must be logged in"
+          }
+        },
+        {
+          "name": "Delete Payment Method",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Delete successful', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.equal('Payment method deleted');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/payment-methods/{{paymentMethodId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "me", "payment-methods", "{{paymentMethodId}}"]
+            },
+            "description": "## Delete Payment Method\n\nRemoves a payment method from the user's account.\n\n### Prerequisites\n- Must be logged in\n- Payment method must belong to user\n\n### Note\nAlso detaches the payment method from Stripe."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🛒 Orders",
+      "description": "Create orders and view purchase history.\n\n**Requires authentication** - Login first.",
+      "item": [
+        {
+          "name": "Create Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', function() {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Order created', function() {",
+                  "    pm.expect(jsonData.data.order).to.have.property('id');",
+                  "    pm.expect(jsonData.data.order).to.have.property('totalAmount');",
+                  "    pm.expect(jsonData.data.order.status).to.equal('completed');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // Array of items to purchase\n    \"items\": [\n        {\n            // Product UUID (get from List Products)\n            \"productId\": \"{{productId}}\",\n            \n            // Quantity to purchase (must be positive integer)\n            \"quantity\": 2\n        }\n        // Can add multiple items:\n        // { \"productId\": \"another-uuid\", \"quantity\": 1 }\n    ],\n    \n    // Payment method UUID (get from List Payment Methods)\n    \"paymentMethodId\": \"{{paymentMethodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            },
+            "description": "## Create Order\n\nPurchase products using a saved payment method.\n\n### Prerequisites\n- Must be logged in\n- Must have a payment method saved\n- Products must have sufficient stock\n\n### Process\n1. Validates products and stock\n2. Calculates total amount\n3. Charges via Stripe\n4. Creates order record\n5. Updates product stock\n\n### Request Body\n| Field | Type | Required | Description |\n|-------|------|----------|-------------|\n| items | array | Yes | Products to purchase |\n| items[].productId | uuid | Yes | Product ID |\n| items[].quantity | number | Yes | Quantity (positive integer) |\n| paymentMethodId | uuid | Yes | Payment method ID |\n\n### Errors\n- `400` - Insufficient stock\n- `404` - Product/Payment method not found"
+          }
+        },
+        {
+          "name": "Get Purchase History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns orders array', function() {",
+                  "    pm.expect(jsonData.data.orders).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "me", "orders"]
+            },
+            "description": "## Get Purchase History\n\nReturns all orders for the authenticated user.\n\n### Response\n```json\n{\n  \"status\": \"success\",\n  \"data\": {\n    \"orders\": [\n      {\n        \"id\": \"uuid\",\n        \"totalAmount\": \"199.98\",\n        \"status\": \"completed\",\n        \"createdAt\": \"2024-01-01T00:00:00.000Z\",\n        \"items\": [\n          {\n            \"productId\": \"uuid\",\n            \"productName\": \"Product Name\",\n            \"quantity\": 2,\n            \"priceAtPurchase\": \"99.99\"\n          }\n        ]\n      }\n    ]\n  }\n}\n```"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👑 Admin - Products",
+      "description": "Product management endpoints.\n\n**Requires admin role** - Login as admin first.",
+      "item": [
+        {
+          "name": "Create Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 201', function() {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Product created', function() {",
+                  "    pm.expect(jsonData.data.product).to.have.property('id');",
+                  "    pm.expect(jsonData.data.product).to.have.property('name');",
+                  "});",
+                  "",
+                  "// Save product ID",
+                  "if (jsonData.data.product) {",
+                  "    pm.collectionVariables.set('productId', jsonData.data.product.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // Product name (required, min 1 character)\n    \"name\": \"Premium Wireless Headphones\",\n    \n    // Description (optional)\n    \"description\": \"High-quality wireless headphones with noise cancellation, 30-hour battery life, and premium sound quality.\",\n    \n    // Price in USD (required, must be positive)\n    \"price\": 299.99,\n    \n    // Initial stock quantity (required, min 0)\n    \"stock\": 150\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products"]
+            },
+            "description": "## Create Product\n\n**Admin only** - Creates a new product.\n\n### Request Body\n| Field | Type | Required | Description |\n|-------|------|----------|-------------|\n| name | string | Yes | Product name |\n| description | string | No | Product description |\n| price | number | Yes | Price (positive) |\n| stock | number | Yes | Stock quantity (>= 0) |"
+          }
+        },
+        {
+          "name": "Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Product updated', function() {",
+                  "    pm.expect(jsonData.data.product).to.have.property('id');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    // All fields are optional - only include what you want to update\n    \n    // Update name\n    \"name\": \"Premium Wireless Headphones Pro\",\n    \n    // Update price (e.g., sale price)\n    \"price\": 249.99,\n    \n    // Update stock\n    \"stock\": 200\n    \n    // Can also update description:\n    // \"description\": \"New and improved!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "## Update Product\n\n**Admin only** - Updates an existing product.\n\n### Request Body\nAll fields are optional - only include fields you want to update.\n\n| Field | Type | Description |\n|-------|------|-------------|\n| name | string | Product name |\n| description | string | Product description |\n| price | number | Price (positive) |\n| stock | number | Stock quantity (>= 0) |"
+          }
+        },
+        {
+          "name": "Delete Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Product deleted', function() {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.message).to.equal('Product deleted');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "products", "{{productId}}"]
+            },
+            "description": "## Delete Product\n\n**Admin only** - Deletes a product.\n\n### Note\nProducts with existing orders cannot be deleted (restricted by foreign key)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "📊 Admin - Sales Reports",
+      "description": "Sales reporting and analytics.\n\n**Requires admin role** - Login as admin first.",
+      "item": [
+        {
+          "name": "Get Sales Report (All)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns sales summary', function() {",
+                  "    pm.expect(jsonData.data.summary).to.have.property('totalRevenue');",
+                  "    pm.expect(jsonData.data.summary).to.have.property('totalOrders');",
+                  "});",
+                  "",
+                  "pm.test('Returns sales array', function() {",
+                  "    pm.expect(jsonData.data.sales).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sales",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sales"]
+            },
+            "description": "## Get Sales Report\n\n**Admin only** - Returns all completed orders with summary.\n\n### Response\n```json\n{\n  \"status\": \"success\",\n  \"data\": {\n    \"summary\": {\n      \"totalRevenue\": \"1500.00\",\n      \"totalOrders\": 10,\n      \"period\": { \"from\": null, \"to\": null },\n      \"filteredByUser\": null\n    },\n    \"sales\": [\n      {\n        \"orderId\": \"uuid\",\n        \"userId\": \"uuid\",\n        \"userName\": \"John Doe\",\n        \"userEmail\": \"john@example.com\",\n        \"totalAmount\": \"150.00\",\n        \"status\": \"completed\",\n        \"createdAt\": \"2024-01-01T00:00:00.000Z\",\n        \"items\": [...]\n      }\n    ]\n  }\n}\n```"
+          }
+        },
+        {
+          "name": "Get Sales Report (Date Range)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Period filter applied', function() {",
+                  "    pm.expect(jsonData.data.summary.period.from).to.not.be.null;",
+                  "    pm.expect(jsonData.data.summary.period.to).to.not.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sales?from=2024-01-01T00:00:00Z&to=2025-12-31T23:59:59Z",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sales"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2024-01-01T00:00:00Z",
+                  "description": "Start date (ISO 8601 format)"
+                },
+                {
+                  "key": "to",
+                  "value": "2025-12-31T23:59:59Z",
+                  "description": "End date (ISO 8601 format)"
+                }
+              ]
+            },
+            "description": "## Get Sales Report (Date Range)\n\n**Admin only** - Filter sales by date range.\n\n### Query Parameters\n| Parameter | Type | Description |\n|-----------|------|-------------|\n| from | datetime | Start date (ISO 8601) |\n| to | datetime | End date (ISO 8601) |\n\n### Example\n```\nGET /admin/sales?from=2024-01-01T00:00:00Z&to=2024-12-31T23:59:59Z\n```"
+          }
+        },
+        {
+          "name": "Get Sales Report (By User)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('User filter applied', function() {",
+                  "    pm.expect(jsonData.data.summary.filteredByUser).to.not.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sales?user_name=John",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sales"],
+              "query": [
+                {
+                  "key": "user_name",
+                  "value": "John",
+                  "description": "Filter by user name (partial match, case-insensitive)"
+                }
+              ]
+            },
+            "description": "## Get Sales Report (By User)\n\n**Admin only** - Filter sales by customer name.\n\n### Query Parameters\n| Parameter | Type | Description |\n|-----------|------|-------------|\n| user_name | string | Customer name (partial match) |\n\n### Example\n```\nGET /admin/sales?user_name=John\n```\n\nThis will match \"John Doe\", \"Johnny\", \"john smith\", etc."
+          }
+        },
+        {
+          "name": "Get Sales Report (Combined Filters)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "",
+                  "pm.test('Status code is 200', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('All filters applied', function() {",
+                  "    pm.expect(jsonData.data.summary.period.from).to.not.be.null;",
+                  "    pm.expect(jsonData.data.summary.filteredByUser).to.not.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/sales?from=2024-01-01T00:00:00Z&to=2025-12-31T23:59:59Z&user_name=Test",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "sales"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2024-01-01T00:00:00Z",
+                  "description": "Start date"
+                },
+                {
+                  "key": "to",
+                  "value": "2025-12-31T23:59:59Z",
+                  "description": "End date"
+                },
+                {
+                  "key": "user_name",
+                  "value": "Test",
+                  "description": "Customer name filter"
+                }
+              ]
+            },
+            "description": "## Get Sales Report (Combined Filters)\n\n**Admin only** - Combine date range and user filters.\n\n### Query Parameters\n| Parameter | Type | Description |\n|-----------|------|-------------|\n| from | datetime | Start date (ISO 8601) |\n| to | datetime | End date (ISO 8601) |\n| user_name | string | Customer name (partial match) |\n\n### Example\nGet all orders from \"Test User\" in 2024:\n```\nGET /admin/sales?from=2024-01-01T00:00:00Z&to=2024-12-31T23:59:59Z&user_name=Test\n```"
+          }
+        }
+      ]
+    }
+  ]
+}
